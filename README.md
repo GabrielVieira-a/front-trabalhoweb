@@ -244,8 +244,10 @@ Este projeto foi desenvolvido com fins acadêmicos para aplicação prática de 
 
 # 👨‍💻 Desenvolvedores
 
+- Pedro Alberto
+- Breno Oliveira
 - Gabriel Vieira
-- Equipe do Projeto
+- João Pedro
 
 ---
 
