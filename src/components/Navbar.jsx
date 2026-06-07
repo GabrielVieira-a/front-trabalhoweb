@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 
 export default function Navbar() {
 
-  const { logout } = useContext(AuthContext);
+  const { user, logout } = useContext(AuthContext);
 
   const navigate = useNavigate();
 
@@ -26,9 +26,16 @@ export default function Navbar() {
         GAC - Gestão de Ativos
       </h1>
 
-      <button onClick={handleLogout}>
-        Sair
-      </button>
+      <div className="user-info" style={{ display: "flex", alignItems: "center", gap: "15px" }}>
+        {user && (
+          <span className="user-details" style={{ fontSize: "0.9rem", color: "#64748b" }}>
+            Olá, <strong>{user.nome}</strong> ({user.role})
+          </span>
+        )}
+        <button onClick={handleLogout}>
+          Sair
+        </button>
+      </div>
 
     </header>
   );
