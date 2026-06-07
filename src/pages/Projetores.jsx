@@ -3,6 +3,13 @@ import { useState, useEffect, useContext } from "react";
 import api from "../services/api";
 import { AuthContext } from "../contexts/AuthContext";
 
+const statusMap = {
+  AVAILABLE: "Disponível",
+  RESERVED: "Reservado",
+  ON_LOAN: "Emprestado",
+  MAINTENANCE: "Em Manutenção"
+};
+
 export default function Projetores() {
   const { user } = useContext(AuthContext);
   const [projetores, setProjetores] = useState([]);
@@ -10,21 +17,15 @@ export default function Projetores() {
   const [marca, setMarca] = useState("");
   const [modelo, setModelo] = useState("");
   const [numeroSerie, setNumeroSerie] = useState("");
-  const [status, setStatus] = useState("Disponível");
+  const [loading, setLoading] = useState(false);
 
   const [editandoId, setEditandoId] = useState(null);
-  const [loading, setLoading] = useState(false);
 
   async function carregarProjetores() {
     try {
       setLoading(true);
-      const response = await api.get("/ativos?tipo=projetor");
-      const dados = response.data || [];
-      // Filtra projetores se a API retornar tudo
-      const listaProjetores = dados.filter(
-        (item) => item.tipo === "PROJETOR" || item.marca || item.numeroSerie
-      );
-      setProjetores(listaProjetores);
+      const response = await api.get("/projectors");
+      setProjetores(response.data || []);
     } catch (error) {
       console.error("Erro ao carregar projetores:", error);
     } finally {
@@ -41,7 +42,6 @@ export default function Projetores() {
     setMarca("");
     setModelo("");
     setNumeroSerie("");
-    setStatus("Disponível");
   }
 
   async function salvarProjetor() {
@@ -51,20 +51,18 @@ export default function Projetores() {
     }
 
     const payload = {
-      tipo: "PROJETOR",
-      patrimonio,
-      marca,
-      modelo,
-      numeroSerie,
-      status: editandoId ? status : "Disponível"
+      brand: marca,
+      model: modelo,
+      serialNumber: numeroSerie,
+      assetTag: patrimonio
     };
 
     try {
       if (editandoId) {
-        await api.put(`/ativos/${editandoId}`, payload);
+        await api.put(`/projectors/${editandoId}`, payload);
         alert("Projetor atualizado com sucesso!");
       } else {
-        await api.post("/ativos", payload);
+        await api.post("/projectors", payload);
         alert("Projetor cadastrado com sucesso!");
       }
       setEditandoId(null);
@@ -77,11 +75,10 @@ export default function Projetores() {
   }
 
   function editarProjetor(item) {
-    setPatrimonio(item.patrimonio || "");
-    setMarca(item.marca || "");
-    setModelo(item.modelo || "");
-    setNumeroSerie(item.numeroSerie || "");
-    setStatus(item.status || "Disponível");
+    setPatrimonio(item.assetTag || "");
+    setMarca(item.brand || "");
+    setModelo(item.model || "");
+    setNumeroSerie(item.serialNumber || "");
     setEditandoId(item.id);
   }
 
@@ -95,7 +92,7 @@ export default function Projetores() {
     if (!confirmar) return;
 
     try {
-      await api.delete(`/ativos/${id}`);
+      await api.delete(`/projectors/${id}`);
       alert("Projetor excluído com sucesso!");
       carregarProjetores();
     } catch (error) {
@@ -141,19 +138,6 @@ export default function Projetores() {
           onChange={(e) => setNumeroSerie(e.target.value)}
         />
 
-        {editandoId && (
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            style={{ padding: "10px", borderRadius: "6px", border: "1px solid #ccc" }}
-          >
-            <option value="Disponível">Disponível</option>
-            <option value="Reservado">Reservado</option>
-            <option value="Emprestado">Emprestado</option>
-            <option value="Em Manutenção">Em Manutenção</option>
-          </select>
-        )}
-
         <div className="buttons">
           <button onClick={salvarProjetor}>
             {editandoId ? "Salvar Alterações" : "Cadastrar"}
@@ -183,13 +167,13 @@ export default function Projetores() {
           <tbody>
             {projetores.map((item) => (
               <tr key={item.id}>
-                <td>{item.patrimonio}</td>
-                <td>{item.marca}</td>
-                <td>{item.modelo}</td>
-                <td>{item.numeroSerie}</td>
+                <td>{item.assetTag}</td>
+                <td>{item.brand}</td>
+                <td>{item.model}</td>
+                <td>{item.serialNumber}</td>
                 <td>
-                  <span className={`status-tag ${item.status?.toLowerCase().replace(" ", "-")}`}>
-                    {item.status}
+                  <span className={`status-tag ${statusMap[item.status]?.toLowerCase().replace(" ", "-") || ""}`}>
+                    {statusMap[item.status] || item.status}
                   </span>
                 </td>
                 <td>
