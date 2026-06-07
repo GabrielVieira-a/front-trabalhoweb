@@ -21,20 +21,21 @@ export default function AlterarSenha() {
       return;
     }
 
-    if (novaSenha.length < 4) {
-      alert("A nova senha deve ter no mínimo 4 caracteres.");
+    if (novaSenha.length < 6) {
+      alert("A nova senha deve ter no mínimo 6 caracteres.");
       return;
     }
 
     try {
       setLoading(true);
       const payload = {
-        matricula: user?.matricula,
-        senhaAtual,
-        novaSenha
+        currentPassword: senhaAtual,
+        newPassword: novaSenha,
+        confirmNewPassword: confirmarSenha
       };
       
-      await api.post("/usuarios/alterar-senha", payload);
+      // PATCH /api/users/me/password
+      await api.patch("/users/me/password", payload);
       alert("Senha alterada com sucesso!");
       setSenhaAtual("");
       setNovaSenha("");
@@ -70,7 +71,7 @@ export default function AlterarSenha() {
           <label style={{ fontWeight: "bold" }}>Nova Senha</label>
           <input
             type="password"
-            placeholder="Digite a nova senha (min. 4 caracteres)"
+            placeholder="Digite a nova senha (min. 6 caracteres)"
             value={novaSenha}
             onChange={(e) => setNovaSenha(e.target.value)}
             style={{ padding: "10px", borderRadius: "6px", border: "1px solid #ccc" }}
