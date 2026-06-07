@@ -21,6 +21,7 @@ export default function Dashboard() {
     pendencias: 0
   });
 
+  const [recentMovements, setRecentMovements] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -51,14 +52,30 @@ export default function Dashboard() {
             emprestimosAberto: emprestimos,
             pendencias: pendencies.length
           });
+
+          const sorted = [...movs].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+          setRecentMovements(sorted.slice(0, 5));
         } else {
-          const [resAtivos, resUsuarios] = await Promise.all([
+          const hoje = new Date();
+          const trintaDiasAtras = new Date(hoje.getTime() - 30 * 24 * 60 * 60 * 1000);
+          const amanha = new Date(hoje.getTime() + 24 * 60 * 60 * 1000);
+          const formatarData = (d) => d.toISOString().split("T")[0];
+
+          const [resAtivos, resUsuarios, resMovements] = await Promise.all([
             api.get("/assets").catch(() => ({ data: [] })),
-            api.get("/users").catch(() => ({ data: [] }))
+            api.get("/users").catch(() => ({ data: [] })),
+            api.get("/reports/movements", {
+              params: {
+                from: formatarData(trintaDiasAtras),
+                to: formatarData(amanha),
+                format: "json"
+              }
+            }).catch(() => ({ data: { movements: [] } }))
           ]);
 
           const ativos = resAtivos.data || [];
           const usuarios = resUsuarios.data || [];
+          const movs = resMovements.data?.movements || [];
 
           const disponiveis = ativos.filter(a => a.status === "AVAILABLE").length;
           const reservados = ativos.filter(a => a.status === "RESERVED").length;
@@ -73,6 +90,9 @@ export default function Dashboard() {
             totalAtivos: ativos.length,
             totalUsuarios: usuarios.length
           });
+
+          const sorted = [...movs].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+          setRecentMovements(sorted.slice(0, 5));
         }
       } catch (error) {
         console.error("Erro ao carregar dados do dashboard:", error);
@@ -181,6 +201,57 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      <div style={{ marginTop: "40px", backgroundColor: "#f8fafc", padding: "20px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+        <h2 style={{ fontSize: "1.5rem", color: "#0d3b66", marginBottom: "15px" }}>Últimas 5 Movimentações</h2>
+        {recentMovements.length === 0 ? (
+          <p style={{ color: "#64748b" }}>Nenhuma movimentação recente encontrada.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Ativo</th>
+                <th>Professor</th>
+                <th>Local</th>
+                <th>Data</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentMovements.map((mov) => {
+                const tipoTraduzido = {
+                  RESERVATION: "Reserva",
+                  LOAN: "Empréstimo",
+                  RETURN: "Devolução",
+                  EXCHANGE: "Troca por Defeito"
+                }[mov.type] || mov.type;
+
+                const statusTraduzido = {
+                  OPEN: "Em Aberto",
+                  COMPLETED: "Concluído",
+                  CANCELLED: "Cancelado"
+                }[mov.status] || mov.status;
+
+                return (
+                  <tr key={mov.id}>
+                    <td><strong>{tipoTraduzido}</strong></td>
+                    <td>{mov.assetType === "PROJECTOR" ? "Projetor" : "Chave"} (ID: {mov.assetId})</td>
+                    <td>{mov.professorRegistrationNumber}</td>
+                    <td>{mov.room || "-"}</td>
+                    <td>{new Date(mov.createdAt).toLocaleString()}</td>
+                    <td>
+                      <span className={`status-tag ${mov.status?.toLowerCase()}`}>
+                        {statusTraduzido}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }
