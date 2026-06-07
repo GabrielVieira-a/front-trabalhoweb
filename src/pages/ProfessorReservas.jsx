@@ -47,10 +47,8 @@ export default function ProfessorReservas() {
       const movs = resMovs.data || [];
       const pendingList = resPendencies.data || [];
 
-      // Filtra ativos disponíveis
       setAtivosDisponiveis(ativos.filter((a) => a.status === "AVAILABLE"));
 
-      // As reservas abertas do professor vêm prontas do endpoint reservations/me
       setMinhasReservas(reservations);
       setHistorico(movs);
       setPendencias(pendingList);
@@ -81,7 +79,7 @@ export default function ProfessorReservas() {
       const response = await api.post("/reservations", payload);
       const data = response.data;
       const codigo = data.confirmationCode || "MOCK_CODE";
-      
+
       setReservaSucesso(codigo);
       setFinalidade("");
       alert(`Reserva efetuada com sucesso! Código de Confirmação: ${codigo}`);

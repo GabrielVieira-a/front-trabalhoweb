@@ -33,8 +33,7 @@ export default function AlterarSenha() {
         newPassword: novaSenha,
         confirmNewPassword: confirmarSenha
       };
-      
-      // PATCH /api/users/me/password
+
       await api.patch("/users/me/password", payload);
       alert("Senha alterada com sucesso!");
       setSenhaAtual("");

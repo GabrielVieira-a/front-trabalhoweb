@@ -100,7 +100,7 @@ export default function Movimentacoes() {
       const movs = response.data || [];
       const emprestimo = movs.find(
         (m) =>
-          m.professorRegistrationNumber === devBusca || 
+          m.professorRegistrationNumber === devBusca ||
           m.assetId === Number(devBusca)
       );
 
@@ -329,7 +329,7 @@ export default function Movimentacoes() {
               marginTop: "20px"
             }}>
               <h3 style={{ marginBottom: "15px", color: "#0d3b66" }}>Detalhes da Liberação</h3>
-              
+
               <div style={{ marginBottom: "15px" }}>
                 <label style={{ display: "block", fontWeight: "bold", marginBottom: "5px" }}>
                   Código de Confirmação (4 dígitos)
@@ -461,8 +461,8 @@ export default function Movimentacoes() {
                   : `Chave (ID Ativo: ${emprestimoAtivo.assetId})`}
               </h3>
               <p style={{ fontSize: "0.9rem", color: "#64748b", marginBottom: "15px" }}>
-                Professor: <strong>{emprestimoAtivo.professorRegistrationNumber}</strong> <br/>
-                Finalidade: {emprestimoAtivo.academicPurpose || "Não informada"} <br/>
+                Professor: <strong>{emprestimoAtivo.professorRegistrationNumber}</strong> <br />
+                Finalidade: {emprestimoAtivo.academicPurpose || "Não informada"} <br />
                 Horário de Saída: {new Date(emprestimoAtivo.checkedOutAt).toLocaleString()}
               </p>
 
@@ -542,7 +542,7 @@ export default function Movimentacoes() {
       {activeTab === "troca" && (
         <div className="tab-content" style={{ maxWidth: "600px" }}>
           <h2 style={{ color: "#0d3b66", marginBottom: "20px" }}>Troca Rápida de Ativo por Defeito</h2>
-          
+
           <div style={{ marginBottom: "20px" }}>
             <label style={{ fontWeight: "bold", display: "block", marginBottom: "8px" }}>
               Selecione o Empréstimo em Curso com Defeito:

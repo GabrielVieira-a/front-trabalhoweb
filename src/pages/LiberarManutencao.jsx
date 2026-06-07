@@ -28,7 +28,6 @@ export default function LiberarManutencao() {
     if (!confirmar) return;
 
     try {
-      // PATCH /api/assets/{assetType}/{id}/release-maintenance
       await api.patch(`/assets/${item.type}/${item.id}/release-maintenance`);
       alert("Ativo liberado com sucesso!");
       carregarAtivos();

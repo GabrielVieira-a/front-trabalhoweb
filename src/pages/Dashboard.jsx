@@ -28,7 +28,6 @@ export default function Dashboard() {
       try {
         setLoading(true);
         if (user?.role === "PROFESSOR") {
-          // Professor stats
           const [resMovs, resAtivos, resPendencies] = await Promise.all([
             api.get("/movements/me").catch(() => ({ data: [] })),
             api.get("/assets").catch(() => ({ data: [] })),
@@ -39,12 +38,10 @@ export default function Dashboard() {
           const ativos = resAtivos.data || [];
           const pendencies = resPendencies.data || [];
 
-          // Reservas ativas do professor (status RESERVED no ativo e reservedRegistrationNumber == user.matricula)
           const reservas = ativos.filter(
             a => a.status === "RESERVED" && a.reservedRegistrationNumber === user.matricula
           ).length;
 
-          // Empréstimos em aberto (LOAN no movements com status OPEN ou sem returnedAt)
           const emprestimos = movs.filter(
             m => m.type === "LOAN" && m.status === "OPEN"
           ).length;
@@ -55,7 +52,6 @@ export default function Dashboard() {
             pendencias: pendencies.length
           });
         } else {
-          // Atendente/Admin stats
           const [resAtivos, resUsuarios] = await Promise.all([
             api.get("/assets").catch(() => ({ data: [] })),
             api.get("/users").catch(() => ({ data: [] }))

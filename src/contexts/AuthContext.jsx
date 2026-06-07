@@ -24,13 +24,12 @@ export default function AuthProvider({ children }) {
 
   async function login(matricula, senha) {
     try {
-      const response = await api.post("/auth/login", { 
-        registrationNumber: matricula, 
-        password: senha 
+      const response = await api.post("/auth/login", {
+        registrationNumber: matricula,
+        password: senha
       });
-      const { accessToken, user: userData } = response.data;
+      const { token, user: userData } = response.data;
 
-      // Normaliza propriedades para o frontend React
       const normalizedUser = {
         id: userData.id,
         nome: userData.name,
@@ -39,7 +38,7 @@ export default function AuthProvider({ children }) {
         role: userData.role === "ATTENDANT" ? "ATENDENTE" : userData.role
       };
 
-      localStorage.setItem("token", accessToken);
+      localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(normalizedUser));
 
       setUser(normalizedUser);
