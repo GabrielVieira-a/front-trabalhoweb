@@ -3,26 +3,29 @@ import { useState, useEffect, useContext } from "react";
 import api from "../services/api";
 import { AuthContext } from "../contexts/AuthContext";
 
+const statusMap = {
+  AVAILABLE: "Disponível",
+  RESERVED: "Reservado",
+  ON_LOAN: "Emprestado",
+  MAINTENANCE: "Em Manutenção"
+};
+
 export default function Chaves() {
   const { user } = useContext(AuthContext);
   const [chaves, setChaves] = useState([]);
   const [sala, setSala] = useState("");
   const [bloco, setBloco] = useState("");
+  const [patrimonio, setPatrimonio] = useState("");
   const [ehReserva, setEhReserva] = useState(false);
-  const [status, setStatus] = useState("Disponível");
+  const [loading, setLoading] = useState(false);
 
   const [editandoId, setEditandoId] = useState(null);
-  const [loading, setLoading] = useState(false);
 
   async function carregarChaves() {
     try {
       setLoading(true);
-      const response = await api.get("/ativos?tipo=chave");
-      const dados = response.data || [];
-      const listaChaves = dados.filter(
-        (item) => item.tipo === "CHAVE" || item.sala || item.bloco
-      );
-      setChaves(listaChaves);
+      const response = await api.get("/keys");
+      setChaves(response.data || []);
     } catch (error) {
       console.error("Erro ao carregar chaves:", error);
     } finally {
@@ -37,8 +40,8 @@ export default function Chaves() {
   function limparCampos() {
     setSala("");
     setBloco("");
+    setPatrimonio("");
     setEhReserva(false);
-    setStatus("Disponível");
   }
 
   async function salvarChave() {
@@ -48,19 +51,18 @@ export default function Chaves() {
     }
 
     const payload = {
-      tipo: "CHAVE",
-      sala,
-      bloco,
-      ehReserva,
-      status: editandoId ? status : "Disponível"
+      room: sala,
+      block: bloco,
+      assetTag: patrimonio || null,
+      spareKey: ehReserva
     };
 
     try {
       if (editandoId) {
-        await api.put(`/ativos/${editandoId}`, payload);
+        await api.put(`/keys/${editandoId}`, payload);
         alert("Chave atualizada com sucesso!");
       } else {
-        await api.post("/ativos", payload);
+        await api.post("/keys", payload);
         alert("Chave cadastrada com sucesso!");
       }
       setEditandoId(null);
@@ -73,10 +75,10 @@ export default function Chaves() {
   }
 
   function editarChave(item) {
-    setSala(item.sala || "");
-    setBloco(item.bloco || "");
-    setEhReserva(item.ehReserva || false);
-    setStatus(item.status || "Disponível");
+    setSala(item.room || "");
+    setBloco(item.block || "");
+    setPatrimonio(item.assetTag || "");
+    setEhReserva(item.spareKey || false);
     setEditandoId(item.id);
   }
 
@@ -90,7 +92,7 @@ export default function Chaves() {
     if (!confirmar) return;
 
     try {
-      await api.delete(`/ativos/${id}`);
+      await api.delete(`/keys/${id}`);
       alert("Chave excluída com sucesso!");
       carregarChaves();
     } catch (error) {
@@ -123,28 +125,21 @@ export default function Chaves() {
           value={bloco}
           onChange={(e) => setBloco(e.target.value)}
         />
+        <input
+          type="text"
+          placeholder="Patrimônio (Opcional)"
+          value={patrimonio}
+          onChange={(e) => setPatrimonio(e.target.value)}
+        />
 
-        <label style={{ display: "flex", alignItems: "center", gap: "10px", margin: "10px 0" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: "10px", margin: "10px 0", cursor: "pointer" }}>
           <input
             type="checkbox"
             checked={ehReserva}
             onChange={(e) => setEhReserva(e.target.checked)}
           />
-          Chave Reserva (ehReserva)
+          Chave Reserva (spareKey)
         </label>
-
-        {editandoId && (
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            style={{ padding: "10px", borderRadius: "6px", border: "1px solid #ccc", width: "100%", marginBottom: "15px" }}
-          >
-            <option value="Disponível">Disponível</option>
-            <option value="Reservado">Reservado</option>
-            <option value="Emprestado">Emprestado</option>
-            <option value="Em Manutenção">Em Manutenção</option>
-          </select>
-        )}
 
         <div className="buttons">
           <button onClick={salvarChave}>
@@ -166,7 +161,8 @@ export default function Chaves() {
             <tr>
               <th>Sala</th>
               <th>Bloco</th>
-              <th>Cópia Reserva?</th>
+              <th>Patrimônio</th>
+              <th>Reserva?</th>
               <th>Status</th>
               <th>Ações</th>
             </tr>
@@ -174,12 +170,13 @@ export default function Chaves() {
           <tbody>
             {chaves.map((item) => (
               <tr key={item.id}>
-                <td>{item.sala}</td>
-                <td>{item.bloco}</td>
-                <td>{item.ehReserva ? "Sim" : "Não"}</td>
+                <td>{item.room}</td>
+                <td>{item.block}</td>
+                <td>{item.assetTag || "N/A"}</td>
+                <td>{item.spareKey ? "Sim" : "Não"}</td>
                 <td>
-                  <span className={`status-tag ${item.status?.toLowerCase().replace(" ", "-")}`}>
-                    {item.status}
+                  <span className={`status-tag ${statusMap[item.status]?.toLowerCase().replace(" ", "-") || ""}`}>
+                    {statusMap[item.status] || item.status}
                   </span>
                 </td>
                 <td>
@@ -196,7 +193,7 @@ export default function Chaves() {
             ))}
             {chaves.length === 0 && (
               <tr>
-                <td colSpan="5" style={{ textAlign: "center" }}>Nenhuma chave cadastrada.</td>
+                <td colSpan="6" style={{ textAlign: "center" }}>Nenhuma chave cadastrada.</td>
               </tr>
             )}
           </tbody>
