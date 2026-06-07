@@ -2,11 +2,30 @@ import { useState, useEffect, useContext } from "react";
 import api from "../services/api";
 import { AuthContext } from "../contexts/AuthContext";
 
+const typeMap = {
+  RESERVATION: "Reserva",
+  LOAN: "Empréstimo",
+  RETURN: "Devolução",
+  EXCHANGE: "Troca por Defeito"
+};
+
+const statusMap = {
+  OPEN: "Em Aberto",
+  COMPLETED: "Concluído",
+  CANCELLED: "Cancelado"
+};
+
+const pendencyMap = {
+  OVERDUE_LOAN: "Atraso na Devolução",
+  EXPIRED_RESERVATION: "Reserva Expirada"
+};
+
 export default function ProfessorReservas() {
   const { user } = useContext(AuthContext);
   const [ativosDisponiveis, setAtivosDisponiveis] = useState([]);
   const [minhasReservas, setMinhasReservas] = useState([]);
   const [historico, setHistorico] = useState([]);
+  const [pendencias, setPendencias] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filtro, setFiltro] = useState("");
   const [finalidade, setFinalidade] = useState("");
@@ -16,31 +35,25 @@ export default function ProfessorReservas() {
     if (!user) return;
     try {
       setLoading(true);
-      const [resAtivos, resMovs] = await Promise.all([
-        api.get("/ativos").catch(() => ({ data: [] })),
-        api.get(`/movimentacoes?professorMatricula=${user.matricula}`).catch(() => ({ data: [] }))
+      const [resAtivos, resReservations, resMovs, resPendencies] = await Promise.all([
+        api.get("/assets").catch(() => ({ data: [] })),
+        api.get("/reservations/me").catch(() => ({ data: [] })),
+        api.get("/movements/me").catch(() => ({ data: [] })),
+        api.get("/movements/me/pending").catch(() => ({ data: [] }))
       ]);
 
       const ativos = resAtivos.data || [];
+      const reservations = resReservations.data || [];
       const movs = resMovs.data || [];
+      const pendingList = resPendencies.data || [];
 
       // Filtra ativos disponíveis
-      setAtivosDisponiveis(ativos.filter((a) => a.status === "Disponível"));
+      setAtivosDisponiveis(ativos.filter((a) => a.status === "AVAILABLE"));
 
-      // Filtra minhas reservas ativas
-      const reservasAtivas = ativos
-        .filter((a) => a.status === "Reservado" && a.matriculaReservada === user.matricula)
-        .map((a) => {
-          const mov = movs.find((m) => m.tipoOperacao === "RESERVA" && !m.dataHoraDevolucao && (m.ativoId === a.id || m.ativo?.id === a.id));
-          return {
-            ...a,
-            codigoConfirmacao: mov?.codigoConfirmacao || "----",
-            movId: mov?.id
-          };
-        });
-
-      setMinhasReservas(reservasAtivas);
+      // As reservas abertas do professor vêm prontas do endpoint reservations/me
+      setMinhasReservas(reservations);
       setHistorico(movs);
+      setPendencias(pendingList);
     } catch (error) {
       console.error("Erro ao carregar dados do professor:", error);
     } finally {
@@ -52,7 +65,7 @@ export default function ProfessorReservas() {
     carregarDados();
   }, [user]);
 
-  async function reservarAtivo(ativoId) {
+  async function reservarAtivo(item) {
     if (!finalidade) {
       alert("Por favor, informe a finalidade acadêmica da reserva");
       return;
@@ -60,14 +73,14 @@ export default function ProfessorReservas() {
 
     try {
       const payload = {
-        ativoId,
-        professorMatricula: user.matricula,
-        finalidadeAcademica: finalidade
+        assetType: item.type,
+        assetId: item.id,
+        academicPurpose: finalidade
       };
 
-      const response = await api.post("/reservas", payload);
+      const response = await api.post("/reservations", payload);
       const data = response.data;
-      const codigo = data.codigoConfirmacao || "MOCK_CODE";
+      const codigo = data.confirmationCode || "MOCK_CODE";
       
       setReservaSucesso(codigo);
       setFinalidade("");
@@ -79,16 +92,12 @@ export default function ProfessorReservas() {
     }
   }
 
-  async function cancelarReserva(movId, ativoId) {
+  async function cancelarReserva(movId) {
     const confirmar = confirm("Deseja realmente cancelar esta reserva?");
     if (!confirmar) return;
 
     try {
-      if (movId) {
-        await api.delete(`/reservas/${movId}`);
-      } else {
-        await api.delete(`/reservas/ativo/${ativoId}`);
-      }
+      await api.delete(`/reservations/${movId}`);
       alert("Reserva cancelada com sucesso!");
       carregarDados();
     } catch (error) {
@@ -99,18 +108,11 @@ export default function ProfessorReservas() {
 
   const ativosFiltrados = ativosDisponiveis.filter((item) => {
     const termo = filtro.toLowerCase();
-    if (item.tipo === "PROJETOR") {
-      return (
-        item.patrimonio?.toLowerCase().includes(termo) ||
-        item.marca?.toLowerCase().includes(termo) ||
-        item.modelo?.toLowerCase().includes(termo)
-      );
-    } else {
-      return (
-        item.sala?.toLowerCase().includes(termo) ||
-        item.bloco?.toLowerCase().includes(termo)
-      );
-    }
+    const typeLabel = item.type === "PROJECTOR" ? "projetor" : "chave";
+    return (
+      item.label?.toLowerCase().includes(termo) ||
+      typeLabel.includes(termo)
+    );
   });
 
   return (
@@ -143,6 +145,26 @@ export default function ProfessorReservas() {
         </div>
       )}
 
+      {/* PENDÊNCIAS ATIVAS */}
+      {pendencias.length > 0 && (
+        <div style={{
+          backgroundColor: "#fee2e2",
+          border: "1px solid #fca5a5",
+          padding: "15px",
+          borderRadius: "8px",
+          marginBottom: "30px"
+        }}>
+          <h3 style={{ color: "#991b1b", marginBottom: "10px" }}>Bloqueio por Pendência Detectado (RN05)</h3>
+          <ul style={{ color: "#7f1d1d", paddingLeft: "20px" }}>
+            {pendencias.map((p, idx) => (
+              <li key={idx} style={{ marginBottom: "5px" }}>
+                <strong>{pendencyMap[p.type] || p.type}</strong>: {p.message} (Movimentação ID: {p.movementId})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* MINHAS RESERVAS ATIVAS */}
       <div style={{ marginBottom: "40px" }}>
         <h2 style={{ color: "#0d3b66", borderBottom: "2px solid #e2e8f0", paddingBottom: "10px", marginBottom: "15px" }}>
@@ -165,10 +187,10 @@ export default function ProfessorReservas() {
               }}>
                 <div>
                   <h3 style={{ color: "#0d3b66", marginBottom: "10px" }}>
-                    {item.tipo === "PROJETOR" ? `Projetor ${item.marca} ${item.modelo}` : `Chave Sala ${item.sala}`}
+                    {item.assetType === "PROJECTOR" ? `Projetor (ID: ${item.assetId})` : `Chave (ID: ${item.assetId})`}
                   </h3>
                   <p style={{ fontSize: "0.9rem", color: "#64748b", marginBottom: "8px" }}>
-                    {item.tipo === "PROJETOR" ? `Patrimônio: ${item.patrimonio}` : `Bloco: ${item.bloco}`}
+                    Finalidade: {item.academicPurpose}
                   </p>
                   <div style={{
                     backgroundColor: "#f0fdf4",
@@ -179,11 +201,11 @@ export default function ProfessorReservas() {
                     margin: "15px 0"
                   }}>
                     <span style={{ fontSize: "0.8rem", color: "#166534", display: "block" }}>CÓDIGO DE CONFIRMAÇÃO</span>
-                    <strong style={{ fontSize: "1.4rem", color: "#15803d", letterSpacing: "2px" }}>{item.codigoConfirmacao}</strong>
+                    <strong style={{ fontSize: "1.4rem", color: "#15803d", letterSpacing: "2px" }}>{item.confirmationCode}</strong>
                   </div>
                 </div>
                 <button
-                  onClick={() => cancelarReserva(item.movId, item.id)}
+                  onClick={() => cancelarReserva(item.id)}
                   style={{
                     backgroundColor: "#ef4444",
                     color: "white",
@@ -245,7 +267,6 @@ export default function ProfessorReservas() {
               <tr style={{ backgroundColor: "#f8fafc", textAlign: "left" }}>
                 <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Tipo</th>
                 <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Identificação / Detalhes</th>
-                <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Localização / Série</th>
                 <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Ação</th>
               </tr>
             </thead>
@@ -253,27 +274,16 @@ export default function ProfessorReservas() {
               {ativosFiltrados.map((item) => (
                 <tr key={item.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
                   <td style={{ padding: "12px" }}>
-                    <strong style={{ color: item.tipo === "PROJETOR" ? "#3b82f6" : "#10b981" }}>
-                      {item.tipo}
+                    <strong style={{ color: item.type === "PROJECTOR" ? "#3b82f6" : "#10b981" }}>
+                      {item.type === "PROJECTOR" ? "Projetor" : "Chave"}
                     </strong>
                   </td>
                   <td style={{ padding: "12px" }}>
-                    {item.tipo === "PROJETOR" ? (
-                      <div>{item.marca} - {item.modelo} <br/><span style={{ fontSize: "0.8rem", color: "#64748b" }}>Patrimônio: {item.patrimonio}</span></div>
-                    ) : (
-                      `Sala ${item.sala}`
-                    )}
-                  </td>
-                  <td style={{ padding: "12px" }}>
-                    {item.tipo === "PROJETOR" ? (
-                      `Nº Série: ${item.numeroSerie || "N/A"}`
-                    ) : (
-                      `Bloco ${item.bloco} ${item.ehReserva ? "(Cópia Reserva)" : ""}`
-                    )}
+                    {item.label}
                   </td>
                   <td style={{ padding: "12px" }}>
                     <button
-                      onClick={() => reservarAtivo(item.id)}
+                      onClick={() => reservarAtivo(item)}
                       style={{
                         backgroundColor: "#0d3b66",
                         color: "white",
@@ -290,7 +300,7 @@ export default function ProfessorReservas() {
               ))}
               {ativosFiltrados.length === 0 && (
                 <tr>
-                  <td colSpan="4" style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                  <td colSpan="3" style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
                     Nenhum ativo disponível encontrado para reserva.
                   </td>
                 </tr>
@@ -300,10 +310,10 @@ export default function ProfessorReservas() {
         )}
       </div>
 
-      {/* HISTÓRICO E PENDÊNCIAS */}
+      {/* HISTÓRICO */}
       <div>
         <h2 style={{ color: "#0d3b66", borderBottom: "2px solid #e2e8f0", paddingBottom: "10px", marginBottom: "15px" }}>
-          Histórico de Movimentações & Pendências
+          Histórico de Movimentações
         </h2>
         {historico.length === 0 ? (
           <p style={{ color: "#64748b" }}>Você não possui histórico de movimentação registrado.</p>
@@ -323,32 +333,21 @@ export default function ProfessorReservas() {
               {historico.map((item) => (
                 <tr key={item.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
                   <td style={{ padding: "12px" }}>
-                    <span className={`operacao-tag ${item.tipoOperacao?.toLowerCase() || ""}`}>
-                      {item.tipoOperacao}
+                    <span className={`operacao-tag ${item.type?.toLowerCase() || ""}`}>
+                      {typeMap[item.type] || item.type}
                     </span>
                   </td>
                   <td style={{ padding: "12px" }}>
-                    {item.ativo ? (
-                      item.ativo.tipo === "PROJETOR" ? (
-                        `Projetor ${item.ativo.marca} (${item.ativo.patrimonio})`
-                      ) : (
-                        `Chave Sala ${item.ativo.sala} (${item.ativo.bloco})`
-                      )
-                    ) : (
-                      `Ativo ID: ${item.ativoId || "N/A"}`
-                    )}
+                    {item.assetType === "PROJECTOR" ? `Projetor (ID: ${item.assetId})` : `Chave (ID: ${item.assetId})`}
                   </td>
-                  <td style={{ padding: "12px" }}>{item.finalidadeAcademica || "N/A"}</td>
-                  <td style={{ padding: "12px" }}>{item.dataHoraSaida ? new Date(item.dataHoraSaida).toLocaleString() : "N/A"}</td>
+                  <td style={{ padding: "12px" }}>{item.academicPurpose || "N/A"}</td>
+                  <td style={{ padding: "12px" }}>{item.checkedOutAt ? new Date(item.checkedOutAt).toLocaleString() : new Date(item.createdAt).toLocaleString()}</td>
                   <td style={{ padding: "12px" }}>
-                    {item.dataHoraDevolucao ? new Date(item.dataHoraDevolucao).toLocaleString() : (item.tipoOperacao === "EMPRESTIMO" ? "Em Aberto" : "Expirada/Liberada")}
+                    {item.returnedAt ? new Date(item.returnedAt).toLocaleString() : (item.type === "LOAN" ? "Em Aberto" : "Finalizada")}
                   </td>
                   <td style={{ padding: "12px" }}>
-                    <span style={{
-                      fontWeight: "bold",
-                      color: item.status === "PENDENTE" || (item.tipoOperacao === "EMPRESTIMO" && !item.dataHoraDevolucao && item.atrasado) ? "#ef4444" : "#10b981"
-                    }}>
-                      {item.status === "PENDENTE" || (item.tipoOperacao === "EMPRESTIMO" && !item.dataHoraDevolucao && item.atrasado) ? "PENDENTE" : "Regular"}
+                    <span style={{ fontWeight: "bold" }}>
+                      {statusMap[item.status] || item.status}
                     </span>
                   </td>
                 </tr>
