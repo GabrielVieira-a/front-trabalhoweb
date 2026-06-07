@@ -2,6 +2,19 @@ import "../styles/relatorios.css";
 import { useState } from "react";
 import api from "../services/api";
 
+const typeMap = {
+  RESERVATION: "Reserva",
+  LOAN: "Empréstimo",
+  RETURN: "Devolução",
+  EXCHANGE: "Troca por Defeito"
+};
+
+const statusMap = {
+  OPEN: "Em Aberto",
+  COMPLETED: "Concluído",
+  CANCELLED: "Cancelado"
+};
+
 export default function Relatorios() {
   const [dataInicial, setDataInicial] = useState("");
   const [dataFinal, setDataFinal] = useState("");
@@ -16,30 +29,17 @@ export default function Relatorios() {
 
     try {
       setLoading(true);
-      let response;
-      try {
-        response = await api.get("/movimentacoes", {
-          params: { inicio: dataInicial, fim: dataFinal }
-        });
-      } catch (err) {
-        console.warn("Filtro no servidor falhou. Buscando todas e filtrando no cliente.");
-        response = await api.get("/movimentacoes");
-      }
-
-      const movimentacoes = response.data || [];
-      
-      const filtradas = movimentacoes.filter((item) => {
-        const itemData = (item.dataHoraSaida || item.data || "").split("T")[0];
-        return itemData >= dataInicial && itemData <= dataFinal;
+      const response = await api.get("/reports/movements", {
+        params: { from: dataInicial, to: dataFinal }
       });
-
-      setRelatorios(filtradas);
-      if (filtradas.length === 0) {
+      const movimentacoes = response.data.movements || [];
+      setRelatorios(movimentacoes);
+      if (movimentacoes.length === 0) {
         alert("Nenhum resultado encontrado para o período informado");
       }
     } catch (error) {
       console.error("Erro ao gerar relatório:", error);
-      alert("Erro ao conectar com o servidor para obter relatórios.");
+      alert(error.response?.data?.message || "Erro ao conectar com o servidor para obter relatórios.");
     } finally {
       setLoading(false);
     }
@@ -108,26 +108,22 @@ export default function Relatorios() {
               {relatorios.map((item) => (
                 <tr key={item.id}>
                   <td>
-                    <span className={`operacao-tag ${item.tipoOperacao?.toLowerCase() || ""}`}>
-                      {item.tipoOperacao}
+                    <span className={`operacao-tag ${item.type?.toLowerCase() || ""}`}>
+                      {typeMap[item.type] || item.type}
                     </span>
                   </td>
-                  <td>{item.professorMatricula}</td>
+                  <td>{item.professorRegistrationNumber}</td>
                   <td>
-                    {item.ativo ? (
-                      item.ativo.tipo === "PROJETOR" ? (
-                        `Projetor ${item.ativo.marca} (${item.ativo.patrimonio})`
-                      ) : (
-                        `Chave Sala ${item.ativo.sala} (${item.ativo.bloco})`
-                      )
-                    ) : (
-                      item.sala || item.ativoId || "N/A"
-                    )}
+                    {item.assetType === "PROJECTOR" ? `Projetor (ID: ${item.assetId})` : `Chave (ID: ${item.assetId})`}
                   </td>
-                  <td>{item.finalidadeAcademica || "N/A"}</td>
-                  <td>{item.dataHoraSaida ? new Date(item.dataHoraSaida).toLocaleString() : "N/A"}</td>
-                  <td>{item.dataHoraDevolucao ? new Date(item.dataHoraDevolucao).toLocaleString() : "Em aberto"}</td>
-                  <td>{item.status || "Finalizado"}</td>
+                  <td>{item.academicPurpose || "N/A"}</td>
+                  <td>{item.checkedOutAt ? new Date(item.checkedOutAt).toLocaleString() : new Date(item.createdAt).toLocaleString()}</td>
+                  <td>{item.returnedAt ? new Date(item.returnedAt).toLocaleString() : "Em aberto"}</td>
+                  <td>
+                    <span style={{ fontWeight: "bold" }}>
+                      {statusMap[item.status] || item.status}
+                    </span>
+                  </td>
                 </tr>
               ))}
             </tbody>
