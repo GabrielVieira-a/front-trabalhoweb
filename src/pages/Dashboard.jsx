@@ -29,42 +29,45 @@ export default function Dashboard() {
         setLoading(true);
         if (user?.role === "PROFESSOR") {
           // Professor stats
-          const [resMovs, resAtivos] = await Promise.all([
-            api.get(`/movimentacoes?professorMatricula=${user.matricula}`).catch(() => ({ data: [] })),
-            api.get(`/ativos`).catch(() => ({ data: [] }))
+          const [resMovs, resAtivos, resPendencies] = await Promise.all([
+            api.get("/movements/me").catch(() => ({ data: [] })),
+            api.get("/assets").catch(() => ({ data: [] })),
+            api.get("/movements/me/pending").catch(() => ({ data: [] }))
           ]);
 
           const movs = resMovs.data || [];
           const ativos = resAtivos.data || [];
+          const pendencies = resPendencies.data || [];
 
-          // Reservas ativas do professor (status Reservado no ativo e matriculaReservada == user.matricula)
-          const reservas = ativos.filter(a => a.status === "Reservado" && a.matriculaReservada === user.matricula).length;
+          // Reservas ativas do professor (status RESERVED no ativo e reservedRegistrationNumber == user.matricula)
+          const reservas = ativos.filter(
+            a => a.status === "RESERVED" && a.reservedRegistrationNumber === user.matricula
+          ).length;
 
-          // Empréstimos em aberto
-          const emprestimos = movs.filter(m => m.tipoOperacao === "EMPRESTIMO" && !m.dataHoraDevolucao).length;
-
-          // Pendências
-          const pendencias = movs.filter(m => m.status === "PENDENTE" || (m.tipoOperacao === "EMPRESTIMO" && !m.dataHoraDevolucao && m.atrasado)).length;
+          // Empréstimos em aberto (LOAN no movements com status OPEN ou sem returnedAt)
+          const emprestimos = movs.filter(
+            m => m.type === "LOAN" && m.status === "OPEN"
+          ).length;
 
           setProfStats({
             reservasAtivas: reservas,
             emprestimosAberto: emprestimos,
-            pendencias: pendencias
+            pendencias: pendencies.length
           });
         } else {
           // Atendente/Admin stats
           const [resAtivos, resUsuarios] = await Promise.all([
-            api.get("/ativos").catch(() => ({ data: [] })),
-            api.get("/usuarios").catch(() => ({ data: [] }))
+            api.get("/assets").catch(() => ({ data: [] })),
+            api.get("/users").catch(() => ({ data: [] }))
           ]);
 
           const ativos = resAtivos.data || [];
           const usuarios = resUsuarios.data || [];
 
-          const disponiveis = ativos.filter(a => a.status === "Disponível").length;
-          const reservados = ativos.filter(a => a.status === "Reservado").length;
-          const emprestados = ativos.filter(a => a.status === "Emprestado").length;
-          const manutencao = ativos.filter(a => a.status === "Em Manutenção").length;
+          const disponiveis = ativos.filter(a => a.status === "AVAILABLE").length;
+          const reservados = ativos.filter(a => a.status === "RESERVED").length;
+          const emprestados = ativos.filter(a => a.status === "ON_LOAN").length;
+          const manutencao = ativos.filter(a => a.status === "MAINTENANCE").length;
 
           setStats({
             disponiveis,
