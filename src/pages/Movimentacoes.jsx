@@ -36,11 +36,10 @@ export default function Movimentacoes() {
     if (!empMatricula) return;
     try {
       setLoading(true);
-      const response = await api.get("/ativos");
-      const ativos = response.data || [];
-      const reservados = ativos.filter(
-        (a) => a.status === "Reservado" && a.matriculaReservada === empMatricula
-      );
+      const response = await api.get("/reservations", {
+        params: { professorRegistrationNumber: empMatricula }
+      });
+      const reservados = response.data || [];
       setReservasProfessor(reservados);
       setReservaSelecionada(null);
       if (reservados.length === 0) {
@@ -62,21 +61,24 @@ export default function Movimentacoes() {
       alert("Informe o código de confirmação de 4 dígitos (RN12).");
       return;
     }
+    if (!salaUso) {
+      alert("Informe a sala de uso.");
+      return;
+    }
 
     const acessorios = Object.keys(acessoriosSelecionados).filter(
       (k) => acessoriosSelecionados[k]
     );
 
     const payload = {
-      ativoId: reservaSelecionada.id,
-      professorMatricula: empMatricula,
-      codigoConfirmacao,
-      acessoriosEmprestados: acessorios,
-      sala: salaUso
+      reservationId: reservaSelecionada.id,
+      confirmationCode: codigoConfirmacao,
+      room: salaUso,
+      loanedAccessories: acessorios
     };
 
     try {
-      await api.post("/movimentacoes/emprestimo", payload);
+      await api.post("/movements/loans", payload);
       alert("Empréstimo registrado com sucesso!");
       setEmpMatricula("");
       setReservasProfessor([]);
@@ -86,7 +88,7 @@ export default function Movimentacoes() {
       setAcessoriosSelecionados({ controleRemoto: false, caboHdmi: false, caboPower: false });
     } catch (error) {
       console.error("Erro ao registrar empréstimo:", error);
-      alert(error.response?.data?.message || "Erro ao registrar empréstimo. Verifique se o código é válido (RN12).");
+      alert(error.response?.data?.message || "Erro ao registrar empréstimo. Verifique o código informando.");
     }
   }
 
@@ -94,19 +96,18 @@ export default function Movimentacoes() {
     if (!devBusca) return;
     try {
       setLoading(true);
-      const response = await api.get("/movimentacoes");
+      const response = await api.get("/movements/active");
       const movs = response.data || [];
       const emprestimo = movs.find(
         (m) =>
-          m.tipoOperacao === "EMPRESTIMO" &&
-          !m.dataHoraDevolucao &&
-          (m.professorMatricula === devBusca || m.ativo?.patrimonio === devBusca || m.ativoId === Number(devBusca))
+          m.professorRegistrationNumber === devBusca || 
+          m.assetId === Number(devBusca)
       );
 
       if (emprestimo) {
         setEmprestimoAtivo(emprestimo);
         const accs = {};
-        (emprestimo.acessoriosEmprestados || []).forEach((acc) => {
+        (emprestimo.loanedAccessories || []).forEach((acc) => {
           accs[acc] = true;
         });
         setAcessoriosDevolvidos(accs);
@@ -131,16 +132,16 @@ export default function Movimentacoes() {
     }
 
     const payload = {
-      movimentacaoId: emprestimoAtivo.id,
-      acessoriosDevolvidos: Object.keys(acessoriosDevolvidos).filter(
+      loanId: emprestimoAtivo.id,
+      hasDefect: marcarDefeito,
+      defectDescription: marcarDefeito ? descricaoDefeito : "",
+      returnedAccessories: Object.keys(acessoriosDevolvidos).filter(
         (k) => acessoriosDevolvidos[k]
-      ),
-      comDefeito: marcarDefeito,
-      descricaoDefeito: marcarDefeito ? descricaoDefeito : ""
+      )
     };
 
     try {
-      await api.post("/movimentacoes/devolucao", payload);
+      await api.post("/movements/returns", payload);
       alert("Devolução registrada com sucesso!");
       setEmprestimoAtivo(null);
       setDevBusca("");
@@ -154,15 +155,15 @@ export default function Movimentacoes() {
     try {
       setLoading(true);
       const [resMovs, resAtivos] = await Promise.all([
-        api.get("/movimentacoes"),
-        api.get("/ativos")
+        api.get("/movements/active"),
+        api.get("/assets")
       ]);
 
       const movs = resMovs.data || [];
       const ativos = resAtivos.data || [];
 
-      setTodosEmprestimos(movs.filter((m) => m.tipoOperacao === "EMPRESTIMO" && !m.dataHoraDevolucao));
-      setAtivosDisponiveisSub(ativos.filter((a) => a.status === "Disponível"));
+      setTodosEmprestimos(movs);
+      setAtivosDisponiveisSub(ativos.filter((a) => a.status === "AVAILABLE"));
     } catch (error) {
       console.error("Erro ao carregar dados de troca:", error);
     } finally {
@@ -194,13 +195,16 @@ export default function Movimentacoes() {
     }
 
     const payload = {
-      movimentacaoId: emprestimoTroca.id,
-      descricaoDefeito: defeitoTroca,
-      substitutoId: ativoSubstituto
+      loanId: emprestimoTroca.id,
+      substituteAssetType: emprestimoTroca.assetType,
+      substituteAssetId: Number(ativoSubstituto),
+      defectDescription: defeitoTroca,
+      room: emprestimoTroca.room,
+      loanedAccessories: emprestimoTroca.loanedAccessories
     };
 
     try {
-      await api.post("/movimentacoes/troca", payload);
+      await api.post("/movements/exchanges", payload);
       alert("Troca por defeito realizada com sucesso!");
       carregarDadosTroca();
       setEmprestimoTroca(null);
@@ -307,9 +311,9 @@ export default function Movimentacoes() {
                 <option value="">Selecione...</option>
                 {reservasProfessor.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.tipo === "PROJETOR"
-                      ? `Projetor ${item.marca} (${item.patrimonio})`
-                      : `Chave Sala ${item.sala} - Bloco ${item.bloco}`}
+                    {item.assetType === "PROJECTOR"
+                      ? `Projetor (ID Ativo: ${item.assetId})`
+                      : `Chave (ID Ativo: ${item.assetId})`}
                   </option>
                 ))}
               </select>
@@ -361,7 +365,7 @@ export default function Movimentacoes() {
                 />
               </div>
 
-              {reservaSelecionada.tipo === "PROJETOR" && (
+              {reservaSelecionada.assetType === "PROJECTOR" && (
                 <div style={{ marginBottom: "20px" }}>
                   <label style={{ display: "block", fontWeight: "bold", marginBottom: "8px" }}>
                     Acessórios Retirados (Opcional):
@@ -422,7 +426,7 @@ export default function Movimentacoes() {
           <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
             <input
               type="text"
-              placeholder="Matrícula do Prof. ou Patrimônio do Ativo"
+              placeholder="Matrícula do Prof. ou ID do Ativo"
               value={devBusca}
               onChange={(e) => setDevBusca(e.target.value)}
               style={{ flex: 1, padding: "10px", borderRadius: "6px", border: "1px solid #ccc" }}
@@ -452,23 +456,23 @@ export default function Movimentacoes() {
             }}>
               <h3 style={{ marginBottom: "15px", color: "#0d3b66" }}>
                 Empréstimo em Curso:{" "}
-                {emprestimoAtivo.ativo?.tipo === "PROJETOR"
-                  ? `Projetor ${emprestimoAtivo.ativo.marca} (${emprestimoAtivo.ativo.patrimonio})`
-                  : `Chave Sala ${emprestimoAtivo.ativo?.sala}`}
+                {emprestimoAtivo.assetType === "PROJECTOR"
+                  ? `Projetor (ID Ativo: ${emprestimoAtivo.assetId})`
+                  : `Chave (ID Ativo: ${emprestimoAtivo.assetId})`}
               </h3>
               <p style={{ fontSize: "0.9rem", color: "#64748b", marginBottom: "15px" }}>
-                Professor: <strong>{emprestimoAtivo.professorMatricula}</strong> <br/>
-                Finalidade: {emprestimoAtivo.finalidadeAcademica || "Não informada"} <br/>
-                Horário de Saída: {new Date(emprestimoAtivo.dataHoraSaida).toLocaleString()}
+                Professor: <strong>{emprestimoAtivo.professorRegistrationNumber}</strong> <br/>
+                Finalidade: {emprestimoAtivo.academicPurpose || "Não informada"} <br/>
+                Horário de Saída: {new Date(emprestimoAtivo.checkedOutAt).toLocaleString()}
               </p>
 
-              {emprestimoAtivo.acessoriosEmprestados && emprestimoAtivo.acessoriosEmprestados.length > 0 && (
+              {emprestimoAtivo.loanedAccessories && emprestimoAtivo.loanedAccessories.length > 0 && (
                 <div style={{ marginBottom: "20px" }}>
                   <label style={{ display: "block", fontWeight: "bold", marginBottom: "8px" }}>
                     Confirmar Retorno dos Acessórios Emprestados:
                   </label>
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    {emprestimoAtivo.acessoriosEmprestados.map((acc) => (
+                    {emprestimoAtivo.loanedAccessories.map((acc) => (
                       <label key={acc} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                         <input
                           type="checkbox"
@@ -553,9 +557,9 @@ export default function Movimentacoes() {
               <option value="">Selecione...</option>
               {todosEmprestimos.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.professorMatricula} - {item.ativo?.tipo === "PROJETOR"
-                    ? `Projetor ${item.ativo.marca} (${item.ativo.patrimonio})`
-                    : `Chave Sala ${item.ativo?.sala}`}
+                  {item.professorRegistrationNumber} - {item.assetType === "PROJECTOR"
+                    ? `Projetor (ID Ativo: ${item.assetId})`
+                    : `Chave (ID Ativo: ${item.assetId})`}
                 </option>
               ))}
             </select>
@@ -599,16 +603,14 @@ export default function Movimentacoes() {
                 >
                   <option value="">Selecione...</option>
                   {ativosDisponiveisSub
-                    .filter((a) => a.tipo === emprestimoTroca.ativo?.tipo)
+                    .filter((a) => a.type === emprestimoTroca.assetType)
                     .map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.tipo === "PROJETOR"
-                          ? `Projetor ${item.marca} - ${item.modelo} (${item.patrimonio})`
-                          : `Chave Sala ${item.sala} - Bloco ${item.bloco}`}
+                        {item.label}
                       </option>
                     ))}
                 </select>
-                {ativosDisponiveisSub.filter((a) => a.tipo === emprestimoTroca.ativo?.tipo).length === 0 && (
+                {ativosDisponiveisSub.filter((a) => a.type === emprestimoTroca.assetType).length === 0 && (
                   <span style={{ color: "#ef4444", fontSize: "0.8rem", marginTop: "5px", display: "block" }}>
                     Não há outros ativos substitutos disponíveis no momento.
                   </span>
