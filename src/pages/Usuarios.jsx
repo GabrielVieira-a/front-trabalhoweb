@@ -26,7 +26,7 @@ export default function Usuarios() {
   async function carregarUsuarios() {
     try {
       setLoading(true);
-      const response = await api.get("/usuarios");
+      const response = await api.get("/users");
       setUsuarios(response.data || []);
     } catch (error) {
       console.error("Erro ao carregar usuários:", error);
@@ -53,23 +53,34 @@ export default function Usuarios() {
       return;
     }
 
-    const payload = {
-      nome,
-      matricula,
-      email,
-      role: perfil
-    };
-
-    if (!editandoId) {
-      payload.senha = senhaInicial;
-    }
-
     try {
       if (editandoId) {
-        await api.put(`/usuarios/${editandoId}`, payload);
+        const payload = {
+          name: nome,
+          email,
+          role: perfil === "ATENDENTE" ? "ATTENDANT" : perfil
+        };
+        await api.put(`/users/${editandoId}`, payload);
         alert("Usuário atualizado com sucesso!");
       } else {
-        await api.post("/usuarios", payload);
+        if (perfil === "PROFESSOR") {
+          const payload = {
+            name: nome,
+            email,
+            registrationNumber: matricula,
+            password: senhaInicial
+          };
+          await api.post("/professors", payload);
+        } else {
+          const payload = {
+            name: nome,
+            email,
+            registrationNumber: matricula,
+            password: senhaInicial,
+            role: perfil === "ATENDENTE" ? "ATTENDANT" : perfil
+          };
+          await api.post("/users", payload);
+        }
         alert("Usuário cadastrado com sucesso!");
       }
       setEditandoId(null);
@@ -82,10 +93,11 @@ export default function Usuarios() {
   }
 
   function editarUsuario(item) {
-    setNome(item.nome || "");
-    setMatricula(item.matricula || "");
+    setNome(item.name || "");
+    setMatricula(item.registrationNumber || "");
     setEmail(item.email || "");
-    setPerfil(item.role || item.perfil || "");
+    const backendRole = item.role;
+    setPerfil(backendRole === "ATTENDANT" ? "ATENDENTE" : backendRole);
     setEditandoId(item.id);
   }
 
@@ -99,7 +111,7 @@ export default function Usuarios() {
     if (!confirmar) return;
 
     try {
-      await api.delete(`/usuarios/${id}`);
+      await api.delete(`/users/${id}`);
       alert("Usuário excluído com sucesso!");
       carregarUsuarios();
     } catch (error) {
@@ -133,6 +145,7 @@ export default function Usuarios() {
           placeholder="Matrícula"
           value={matricula}
           onChange={(e) => setMatricula(e.target.value)}
+          disabled={!!editandoId}
         />
         <input
           type="email"
@@ -195,10 +208,10 @@ export default function Usuarios() {
           <tbody>
             {usuarios.map((item) => (
               <tr key={item.id}>
-                <td>{item.nome}</td>
-                <td>{item.matricula}</td>
+                <td>{item.name}</td>
+                <td>{item.registrationNumber}</td>
                 <td>{item.email}</td>
-                <td>{item.role || item.perfil}</td>
+                <td>{item.role === "ATTENDANT" ? "ATENDENTE" : item.role}</td>
                 <td>
                   <button className="edit-btn" onClick={() => editarUsuario(item)}>
                     Editar
