@@ -17,7 +17,7 @@ export default function Login() {
 
   const [erro, setErro] = useState("");
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
 
     e.preventDefault();
 
@@ -27,16 +27,21 @@ export default function Login() {
     }
 
     if (senha.length < 4) {
-      setErro("Senha inválida");
+      setErro("A senha deve ter no mínimo 4 caracteres");
       return;
     }
 
     setErro("");
 
-    login();
+    const result = await login(matricula, senha);
 
-    navigate("/dashboard");
+    if (result.success) {
+      navigate("/dashboard");
+    } else {
+      setErro(result.error);
+    }
   }
+
 
   return (
     <div className="login-container">
