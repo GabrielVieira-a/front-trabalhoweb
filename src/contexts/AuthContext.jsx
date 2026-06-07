@@ -28,7 +28,7 @@ export default function AuthProvider({ children }) {
         registrationNumber: matricula,
         password: senha
       });
-      const { token, user: userData } = response.data;
+      const { accessToken, user: userData } = response.data;
 
       const normalizedUser = {
         id: userData.id,
@@ -38,7 +38,7 @@ export default function AuthProvider({ children }) {
         role: userData.role === "ATTENDANT" ? "ATENDENTE" : userData.role
       };
 
-      localStorage.setItem("token", token);
+      localStorage.setItem("token", accessToken);
       localStorage.setItem("user", JSON.stringify(normalizedUser));
 
       setUser(normalizedUser);
