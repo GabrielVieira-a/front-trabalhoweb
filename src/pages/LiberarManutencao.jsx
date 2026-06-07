@@ -8,9 +8,10 @@ export default function LiberarManutencao() {
   async function carregarAtivos() {
     try {
       setLoading(true);
-      const response = await api.get("/ativos");
-      const ativos = response.data || [];
-      setAtivosManutencao(ativos.filter((a) => a.status === "Em Manutenção"));
+      const response = await api.get("/assets", {
+        params: { status: "MAINTENANCE" }
+      });
+      setAtivosManutencao(response.data || []);
     } catch (error) {
       console.error("Erro ao carregar ativos em manutenção:", error);
     } finally {
@@ -27,13 +28,8 @@ export default function LiberarManutencao() {
     if (!confirmar) return;
 
     try {
-      const payload = {
-        ...item,
-        status: "Disponível",
-        descricaoDefeito: ""
-      };
-
-      await api.put(`/ativos/${item.id}`, payload);
+      // PATCH /api/assets/{assetType}/{id}/release-maintenance
+      await api.patch(`/assets/${item.type}/${item.id}/release-maintenance`);
       alert("Ativo liberado com sucesso!");
       carregarAtivos();
     } catch (error) {
@@ -57,8 +53,7 @@ export default function LiberarManutencao() {
             <tr style={{ backgroundColor: "#f8fafc", textAlign: "left" }}>
               <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Tipo</th>
               <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Identificação / Patrimônio</th>
-              <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Localização / Modelo</th>
-              <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Descrição do Defeito</th>
+              <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Status</th>
               <th style={{ padding: "12px", borderBottom: "1px solid #e2e8f0" }}>Ação</th>
             </tr>
           </thead>
@@ -66,24 +61,13 @@ export default function LiberarManutencao() {
             {ativosManutencao.map((item) => (
               <tr key={item.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
                 <td style={{ padding: "12px" }}>
-                  <strong style={{ color: "#ef4444" }}>{item.tipo}</strong>
+                  <strong style={{ color: "#ef4444" }}>{item.type === "PROJECTOR" ? "Projetor" : "Chave"}</strong>
                 </td>
                 <td style={{ padding: "12px" }}>
-                  {item.tipo === "PROJETOR" ? (
-                    `Projetor ${item.marca} (Patr: ${item.patrimonio})`
-                  ) : (
-                    `Chave Sala ${item.sala}`
-                  )}
-                </td>
-                <td style={{ padding: "12px" }}>
-                  {item.tipo === "PROJETOR" ? (
-                    `Modelo: ${item.modelo}`
-                  ) : (
-                    `Bloco ${item.bloco}`
-                  )}
+                  {item.label}
                 </td>
                 <td style={{ padding: "12px", color: "#64748b", fontStyle: "italic" }}>
-                  {item.descricaoDefeito || "Defeito não detalhado."}
+                  Em Manutenção
                 </td>
                 <td style={{ padding: "12px" }}>
                   <button
@@ -104,7 +88,7 @@ export default function LiberarManutencao() {
             ))}
             {ativosManutencao.length === 0 && (
               <tr>
-                <td colSpan="5" style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                <td colSpan="4" style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
                   Nenhum ativo em manutenção no momento.
                 </td>
               </tr>
