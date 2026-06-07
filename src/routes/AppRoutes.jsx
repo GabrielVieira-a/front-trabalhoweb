@@ -10,6 +10,10 @@ import Projetores from "../pages/Projetores";
 import Chaves from "../pages/Chaves";
 import Usuarios from "../pages/Usuarios";
 import Relatorios from "../pages/Relatorios";
+import ProfessorReservas from "../pages/ProfessorReservas";
+import Movimentacoes from "../pages/Movimentacoes";
+import LiberarManutencao from "../pages/LiberarManutencao";
+import AlterarSenha from "../pages/AlterarSenha";
 
 import Navbar from "../components/Navbar";
 import Sidebar from "../components/Sidebar";
@@ -46,7 +50,7 @@ export default function AppRoutes() {
         <Route
           path="/dashboard"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["ADMIN", "ATENDENTE", "PROFESSOR"]}>
               <Layout>
                 <Dashboard />
               </Layout>
@@ -57,7 +61,7 @@ export default function AppRoutes() {
         <Route
           path="/projetores"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["ADMIN", "ATENDENTE"]}>
               <Layout>
                 <Projetores />
               </Layout>
@@ -68,7 +72,7 @@ export default function AppRoutes() {
         <Route
           path="/chaves"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["ADMIN", "ATENDENTE"]}>
               <Layout>
                 <Chaves />
               </Layout>
@@ -79,7 +83,7 @@ export default function AppRoutes() {
         <Route
           path="/usuarios"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["ADMIN", "ATENDENTE"]}>
               <Layout>
                 <Usuarios />
               </Layout>
@@ -90,9 +94,53 @@ export default function AppRoutes() {
         <Route
           path="/relatorios"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={["ADMIN", "ATENDENTE"]}>
               <Layout>
                 <Relatorios />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reservar"
+          element={
+            <ProtectedRoute allowedRoles={["PROFESSOR"]}>
+              <Layout>
+                <ProfessorReservas />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/movimentacoes"
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "ATENDENTE"]}>
+              <Layout>
+                <Movimentacoes />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/manutencao"
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "ATENDENTE"]}>
+              <Layout>
+                <LiberarManutencao />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/alterar-senha"
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "ATENDENTE", "PROFESSOR"]}>
+              <Layout>
+                <AlterarSenha />
               </Layout>
             </ProtectedRoute>
           }
