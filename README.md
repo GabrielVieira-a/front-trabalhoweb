@@ -1,262 +1,95 @@
-# 📌 GAC - Sistema de Gestão de Ativos
+# GAC — Gestão de Ativos Computacionais
 
-## 📖 Sobre o Projeto
+Sistema web para controle patrimonial de projetores e chaves do **CCT/UNIFOR**.  
+Gerencia empréstimos, devoluções, reservas e relatórios de movimentação.
 
-O GAC (Gestão de Ativos Computacionais) é um sistema web desenvolvido para realizar o gerenciamento de ativos institucionais, permitindo o controle de:
-
-- Projetores
-- Chaves
-- Usuários
-- Relatórios
-- Empréstimos e reservas
-
-O objetivo do sistema é facilitar o controle administrativo dos recursos da instituição, proporcionando organização, rastreabilidade e gerenciamento eficiente dos ativos.
+> 📄 Documento completo de requisitos: [REQUISITOS.md](./REQUISITOS.md)
 
 ---
 
-# Link Vercel
+## 🏗️ Estrutura do Monorepo
 
-https://front-trabalhoweb-cmsvnw3vt-gabriels-projects-f0aa4a5b.vercel.app
-
----
-
-# 🚀 Tecnologias Utilizadas
-
-## Frontend
-
-- React
-- React Router DOM
-- CSS3
-- Axios
-- Vite
-
-## Backend
-
-- Java
-- Spring Boot
-- JWT Authentication
-- MySQL / PostgreSQL
-
----
-
-# 📂 Estrutura do Projeto
-
-```bash
-src/
-│
-├── components/
-│   ├── Navbar.jsx
-│   ├── Sidebar.jsx
-│   └── ProtectedRoute.jsx
-│
-├── pages/
-│   ├── Login.jsx
-│   ├── Dashboard.jsx
-│   ├── Projetores.jsx
-│   ├── Chaves.jsx
-│   ├── Usuarios.jsx
-│   └── Relatorios.jsx
-│
-├── styles/
-│   ├── global.css
-│   ├── login.css
-│   ├── dashboard.css
-│   ├── navbar.css
-│   ├── sidebar.css
-│   ├── projetores.css
-│   ├── chaves.css
-│   ├── usuarios.css
-│   └── relatorios.css
-│
-├── services/
-│   └── api.js
-│
-├── routes/
-│   └── AppRoutes.jsx
-│
-├── contexts/
-│   └── AuthContext.jsx
-│
-├── App.jsx
-└── main.jsx
+```
+TesteEmProducao26.1/
+├── REQUISITOS.md              ← Documento de Requisitos GAC v1.3
+├── packages/
+│   ├── backend/               ← API REST (Java 21 + Spring Boot 4)
+│   └── frontend/              ← SPA (React 19 + Vite 7)
 ```
 
----
-
-# 🔐 Funcionalidades
-
-## ✅ Login
-
-- Tela de autenticação
-- Validação de acesso
-- Proteção de rotas
-- Controle de sessão
+| Package | Stack | Porta padrão |
+|---|---|---|
+| [`packages/backend`](./packages/backend/README.md) | Java 21, Spring Boot 4, JWT, H2 | `8080` |
+| [`packages/frontend`](./packages/frontend/README.md) | React 19, Vite 7, Axios | `5173` |
 
 ---
 
-## ✅ Dashboard
+## ▶️ Como rodar o projeto
 
-- Visão geral do sistema
-- Cards informativos
-- Estatísticas rápidas
-- Interface responsiva
-
----
-
-## ✅ Gerenciamento de Projetores
-
-- Cadastro de projetores
-- Edição de registros
-- Exclusão de registros
-- Listagem dinâmica
-- Controle de status
-
----
-
-## ✅ Gerenciamento de Chaves
-
-- Cadastro de chaves
-- Edição de registros
-- Exclusão de registros
-- Controle de disponibilidade
-
----
-
-## ✅ Gerenciamento de Usuários
-
-- Cadastro de usuários
-- Edição de registros
-- Exclusão de registros
-- Controle de perfis:
-  - ADMIN
-  - ATENDENTE
-  - PROFESSOR
-
----
-
-## ✅ Relatórios
-
-- Filtro por período
-- Consulta de movimentações
-- Exibição dinâmica em tabela
-- Organização de informações
-
----
-
-# ⚙️ Como Executar o Projeto
-
-## 1. Clone o repositório
+### 1. Backend
 
 ```bash
-git clone URL_DO_REPOSITORIO
+cd packages/backend
+./gradlew bootRun
+# API disponível em http://localhost:8080
+# Swagger UI em http://localhost:8080/swagger-ui.html
 ```
 
----
-
-## 2. Acesse a pasta do projeto
+### 2. Frontend
 
 ```bash
-cd nome-do-projeto
-```
-
----
-
-## 3. Instale as dependências
-
-```bash
+cd packages/frontend
 npm install
-```
-
----
-
-## 4. Execute o projeto
-
-```bash
 npm run dev
+# App disponível em http://localhost:5173
 ```
 
 ---
 
-## 5. Abra no navegador
+## 🔐 Perfis de acesso
 
-```bash
-http://localhost:5173
-```
-
----
-
-# 🔗 Integração com Backend
-
-O frontend está preparado para integração com uma API REST desenvolvida em Spring Boot.
-
-A comunicação entre frontend e backend será realizada utilizando Axios.
-
-Exemplo:
-
-```js
-const response = await api.get("/projetores");
-```
+| Role | Descrição |
+|---|---|
+| `ADMIN` | Administrador — acesso total, gerencia usuários e exclui ativos |
+| `ATENDENTE` | Secretaria — registra empréstimos, devoluções e trocas |
+| `PROFESSOR` | Docente — faz reservas e consulta histórico |
 
 ---
 
-# 🔒 Autenticação
+## ✨ Funcionalidades principais
 
-O sistema utiliza autenticação baseada em JWT.
-
-O token de autenticação é armazenado no:
-
-```js
-localStorage
-```
-
----
-
-# 📱 Responsividade
-
-O sistema possui adaptação para:
-
-- Desktop
-- Tablets
-- Smartphones
+- 🔑 **Autenticação JWT** com proteção de rotas por perfil
+- 📽️ **Gestão de projetores** — cadastro, edição, exclusão e controle de acessórios
+- 🗝️ **Gestão de chaves** — controle de chaves de salas/laboratórios e chaves reserva
+- 📅 **Reservas** — professor reserva antecipadamente; código de 4 dígitos para retirada
+- 🔄 **Movimentações** — empréstimo, devolução e troca por defeito
+- ⏱️ **Expiração automática** de reservas não retiradas (job agendado)
+- 📊 **Relatórios** de movimentação por período com exportação CSV
+- 👥 **Gestão de usuários** e professores com controle de roles
 
 ---
 
-# 🎯 Objetivo Acadêmico
+## 🌐 Deploy
 
-Este projeto foi desenvolvido com fins acadêmicos para aplicação prática de conceitos de:
-
-- Frontend React
-- Arquitetura de Sistemas
-- CRUD
-- Rotas protegidas
-- Context API
-- Integração Full Stack
-- Responsividade
-- Organização de código
+| Ambiente | URL |
+|---|---|
+| Frontend (Vercel) | https://front-trabalhoweb-cmsvnw3vt-gabriels-projects-f0aa4a5b.vercel.app |
+| Backend | — |
 
 ---
 
-# 🛠️ Funcionalidades Futuras
-
-- Integração completa com backend
-- Persistência em banco de dados
-- Exportação de relatórios PDF
-- Dashboard com gráficos
-- Sistema de permissões
-- Histórico de movimentações
-- Controle de empréstimos
-
----
-
-# 👨‍💻 Desenvolvedores
+## 👨‍💻 Desenvolvedores
 
 - Pedro Alberto
 - Breno Oliveira
 - Gabriel Vieira
 - João Pedro
+- Carlos Alberto
+- Leonardo Oliveira
+- Mateus Teles
 
 ---
 
-# 📄 Licença
+## 📄 Licença
 
-Projeto desenvolvido para fins educacionais.
+Projeto acadêmico — CCT/UNIFOR.
