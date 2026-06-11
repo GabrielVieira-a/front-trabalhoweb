@@ -1,0 +1,15 @@
+{
+  "name": "gac-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w frontend-web",
+    "dev:frontend": "npm run dev -w frontend-web",
+    "build": "npm run build -w frontend-web",
+    "build:frontend": "npm run build -w frontend-web",
+    "lint": "npm run lint -w frontend-web",
+    "preview": "npm run preview -w frontend-web"
+  }
+}
